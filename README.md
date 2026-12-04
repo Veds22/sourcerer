@@ -126,15 +126,19 @@ cp .env.example .env
 # initialise the database
 uv run python -m src.db
 
-# run the remote MCP server
-uv run uvicorn src.remote_mcp:app --port 8001
+# run the MCP server (separate terminal)
+uv run python -m src.mcp_server
 
 # run the FastAPI backend (separate terminal)
-uv run uvicorn src.app:app --port 8000
+uv run uvicorn src.api:app --reload --port 8000
 
 # run the frontend (separate terminal)
 cd frontend && npm install && npm run dev
 ```
+
+The local frontend sends `/api/chat` and `/api/history` through the Vite dev
+proxy to FastAPI on port 8000. The MCP server is a separate service on port
+8001 and should only receive MCP requests at `/mcp`.
 
 For Claude Desktop, point its MCP config at `src/mcp.py` via stdio — see `claude_desktop_config.json` in your Claude Desktop settings directory.
 

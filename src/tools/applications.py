@@ -164,7 +164,7 @@ def _sync_list_applications(status: str | None, limit: int) -> list[dict]:
             (limit,),
         ).fetchall()
     conn.close()
-    return [_row_to_dict(r) for r in rows]
+    return [_row_to_dict(r) for r in rows if r is not None ]
  
  
 def _sync_search_applications(query: str) -> list[dict]:
@@ -180,7 +180,9 @@ def _sync_search_applications(query: str) -> list[dict]:
         (like_query, like_query),
     ).fetchall()
     conn.close()
-    return [_row_to_dict(r) for r in rows]
+    if not rows:
+        return ["No applications found matching your query."]
+    return [_row_to_dict(r) for r in rows if r is not None]
  
 
 ## --- MCP Tools --- ##

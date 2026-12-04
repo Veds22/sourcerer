@@ -37,7 +37,8 @@ MESSAGE_HISTORY_LIMIT = int(os.getenv("MESSAGE_HISTORY_LIMIT", "20"))
 
 SYSTEM_PROMPT = """You have access to tools for tracking job applications, reading items, links, and todos.
 When you choose to call a tool, do not narrate status updates — just call it.
-After tools run, return a clear, well-formatted final answer using markdown where it helps (lists, bold)."""
+After tools run, return a clear, well-formatted final answer using markdown where it helps.
+For multiple records, prefer a compact markdown table with only the most useful columns when that makes results easier to scan; use bullets for a single or small number of records. Keep long descriptions concise."""
 
 _mcp_connection = {
     "transport": "streamable_http",
