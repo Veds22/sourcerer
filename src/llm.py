@@ -17,7 +17,13 @@ import os
 from typing import Annotated, AsyncIterator, TypedDict
 
 from dotenv import load_dotenv
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langchain_groq import ChatGroq
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langgraph.graph import START, StateGraph
@@ -37,7 +43,8 @@ MESSAGE_HISTORY_LIMIT = int(os.getenv("MESSAGE_HISTORY_LIMIT", "20"))
 
 SYSTEM_PROMPT = """You have access to tools for tracking job applications, reading items, links, and todos.
 When you choose to call a tool, do not narrate status updates — just call it.
-After tools run, return a clear, well-formatted final answer using markdown where it helps (lists, bold)."""
+After tools run, return a clear, well-formatted final answer using markdown where it helps.
+For multiple records, prefer a compact markdown table with only the most useful columns when that makes results easier to scan; use bullets for a single or small number of records. Keep long descriptions concise."""
 
 _mcp_connection = {
     "transport": "streamable_http",
@@ -87,6 +94,39 @@ def _build_messages(user_text: str) -> list[BaseMessage]:
     return messages
 
 
+def _normalize_tool_messages(messages: list[BaseMessage]) -> list[BaseMessage]:
+    """Keep empty tool results valid for providers that reject empty arrays."""
+
+    def is_empty_tool_content(content: str | list | None) -> bool:
+        if content is None:
+            return True
+        if isinstance(content, str):
+            return not content.strip()
+        return not content or all(
+            (isinstance(block, str) and not block.strip())
+            or (
+                isinstance(block, dict)
+                and block.get("type") == "text"
+                and (
+                    not isinstance(block.get("text"), str)
+                    or not block["text"].strip()
+                )
+            )
+            for block in content
+        )
+
+    normalized = []
+    for message in messages:
+        if isinstance(message, ToolMessage) and is_empty_tool_content(
+            message.content
+        ):
+            message = message.model_copy(
+                update={"content": "The tool returned no content."}
+            )
+        normalized.append(message)
+    return normalized
+
+
 async def _build_graph(mcp_client: MultiServerMCPClient) -> StateGraph:
     """Build and compile the LangGraph StateGraph for one request.
 
@@ -100,7 +140,8 @@ async def _build_graph(mcp_client: MultiServerMCPClient) -> StateGraph:
 
     async def chat_node(state: ChatState):
         gathered = None
-        async for chunk in llm_with_tools.astream(state["messages"]):
+        messages = _normalize_tool_messages(state["messages"])
+        async for chunk in llm_with_tools.astream(messages):
             gathered = chunk if gathered is None else gathered + chunk
         return {"messages": [gathered]}
 

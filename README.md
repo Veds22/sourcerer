@@ -61,6 +61,7 @@ The MCP tool implementations (`src/tools/`) are written once and never duplicate
 
 - **22 MCP tools** across `applications`, `reading`, `links`, `todos` — add/edit/get/list/search on each domain, plus status-history tracking for applications
 - **Dual interface** — same backend reachable from Claude Desktop (stdio) and a web chat UI (Streamable HTTP), with zero duplicated tool logic
+- **Direct data views** — browse applications, reading items, saved links, and todos in searchable, paginated tables alongside chat
 - **LangGraph orchestration** — `StateGraph` with `ToolNode` + `tools_condition` drives the tool-calling loop, supporting multi-round tool calls per turn
 - **Streaming responses** — SSE from FastAPI to the React frontend for real-time output
 - **LangSmith tracing** — full visibility into agent runs, tool calls, and latency during development
@@ -126,15 +127,19 @@ cp .env.example .env
 # initialise the database
 uv run python -m src.db
 
-# run the remote MCP server
-uv run uvicorn src.remote_mcp:app --port 8001
+# run the MCP server (separate terminal)
+uv run python -m src.mcp_server
 
 # run the FastAPI backend (separate terminal)
-uv run uvicorn src.app:app --port 8000
+uv run uvicorn src.api:app --reload --port 8000
 
 # run the frontend (separate terminal)
 cd frontend && npm install && npm run dev
 ```
+
+The local frontend sends `/api/chat` and `/api/history` through the Vite dev
+proxy to FastAPI on port 8000. The MCP server is a separate service on port
+8001 and should only receive MCP requests at `/mcp`.
 
 For Claude Desktop, point its MCP config at `src/mcp.py` via stdio — see `claude_desktop_config.json` in your Claude Desktop settings directory.
 
