@@ -6,7 +6,7 @@ const markdownComponents = {
   a: ({ node, ...props }) => (
     <a
       {...props}
-      className="text-gold-400 underline decoration-gold-600/50 underline-offset-2 hover:text-gold-300"
+      className="text-lime-300 underline decoration-lime-300/40 underline-offset-2 hover:text-lime-200"
       target="_blank"
       rel="noreferrer"
     />
@@ -14,23 +14,23 @@ const markdownComponents = {
   blockquote: ({ node, ...props }) => (
     <blockquote
       {...props}
-      className="border-l-2 border-gold-600/60 pl-3 text-parchment-300"
+      className="border-l-2 border-lime-300/50 pl-3 text-slate-300"
     />
   ),
   code: ({ node, className, ...props }) => (
     <code
       {...props}
-      className={`${className ?? ""} rounded bg-ink-950/70 px-1.5 py-0.5 font-mono text-[0.9em] text-gold-300`}
+      className={`${className ?? ""} rounded bg-black/25 px-1.5 py-0.5 font-mono text-[0.9em] text-lime-200`}
     />
   ),
   h1: ({ node, ...props }) => (
-    <h1 {...props} className="font-display text-xl text-parchment-100" />
+    <h1 {...props} className="font-display text-xl text-slate-100" />
   ),
   h2: ({ node, ...props }) => (
-    <h2 {...props} className="font-display text-lg text-parchment-100" />
+    <h2 {...props} className="font-display text-lg text-slate-100" />
   ),
   h3: ({ node, ...props }) => (
-    <h3 {...props} className="font-display text-base text-parchment-100" />
+    <h3 {...props} className="font-display text-base text-slate-100" />
   ),
   li: ({ node, ...props }) => <li {...props} className="pl-1" />,
   ol: ({ node, ...props }) => (
@@ -42,24 +42,24 @@ const markdownComponents = {
   pre: ({ node, ...props }) => (
     <pre
       {...props}
-      className="overflow-x-auto rounded-lg border border-ink-600 bg-ink-950/70 p-3 font-mono text-xs"
+      className="overflow-x-auto rounded-lg border border-white/10 bg-black/25 p-3 font-mono text-xs"
     />
   ),
   table: ({ node, ...props }) => (
-    <div className="max-w-full overflow-x-auto rounded-lg border border-ink-600">
+    <div className="max-w-full overflow-x-auto rounded-lg border border-white/10">
       <table {...props} className="w-full border-collapse text-left text-xs" />
     </div>
   ),
   th: ({ node, ...props }) => (
     <th
       {...props}
-      className="whitespace-nowrap border-b border-ink-600 bg-ink-950/70 px-3 py-2 font-semibold text-gold-300"
+      className="whitespace-nowrap border-b border-white/10 bg-white/[0.04] px-3 py-2 font-semibold text-lime-200"
     />
   ),
   td: ({ node, ...props }) => (
     <td
       {...props}
-      className="border-b border-ink-700/70 px-3 py-2 align-top text-parchment-200"
+      className="border-b border-white/[0.06] px-3 py-2 align-top text-slate-300"
     />
   ),
   ul: ({ node, ...props }) => (
@@ -88,11 +88,11 @@ export default function MessageBubble({ role, content, toolCalls, isStreaming })
         <div
           className={
             isUser
-              ? "rounded-2xl rounded-tr-sm bg-gold-500 px-4 py-2.5 text-ink-950"
-              : "w-full rounded-2xl rounded-tl-sm border border-ink-700 bg-ink-800 px-4 py-2.5 text-parchment-100"
+              ? "rounded-2xl rounded-tr-sm border border-lime-200/20 bg-lime-200 px-4 py-2.5 text-[#182013]"
+              : "w-full rounded-2xl rounded-tl-sm border border-white/[0.08] bg-[#191e28] px-4 py-2.5 text-slate-200"
           }
         >
-          <div className="space-y-3 break-words font-mono text-[13.5px]">
+          <div className="space-y-3 break-words text-[13px] leading-relaxed">
             {isUser ? (
               <p className="whitespace-pre-wrap leading-relaxed">{content}</p>
             ) : (
@@ -105,7 +105,7 @@ export default function MessageBubble({ role, content, toolCalls, isStreaming })
             )}
             {isStreaming && (
               <span
-                className="ml-1 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse_glow bg-arcane-400 align-middle"
+                className="ml-1 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse_glow bg-lime-300 align-middle"
                 role="status"
                 aria-label="Assistant is responding"
               />

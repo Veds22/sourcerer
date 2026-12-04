@@ -106,3 +106,22 @@ export async function fetchHistory(limit = 50) {
   if (!res.ok) throw new Error(`Failed to load history: ${res.status}`);
   return res.json();
 }
+
+export async function fetchTables() {
+  const res = await fetch(`${API_BASE}/tables`);
+  if (!res.ok) throw new Error(`Failed to load tables: ${res.status}`);
+  return res.json();
+}
+
+export async function fetchTable(name, { signal, limit = 50, offset = 0 } = {}) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const res = await fetch(
+    `${API_BASE}/tables/${encodeURIComponent(name)}?${params}`,
+    { signal },
+  );
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.detail || `Failed to load table: ${res.status}`);
+  }
+  return res.json();
+}
