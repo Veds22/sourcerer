@@ -14,3 +14,4 @@ wheels/
 
 # data files
 data/
+.frontend/node_modules/

@@ -16,7 +16,7 @@ if sys.platform == "win32":
 import json
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
@@ -93,6 +93,38 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+TABLES = {
+    "applications": {
+        "label": "Applications",
+        "description": "Opportunities, progress, and important dates.",
+        "columns": (
+            "id", "company", "role", "referral", "status", "applied_date",
+            "last_update_date", "deadline", "notes", "created_at",
+        ),
+    },
+    "reading_items": {
+        "label": "Reading list",
+        "description": "Articles, books, and ideas saved for later.",
+        "columns": (
+            "id", "type", "title", "url", "summary", "tags",
+            "raw_content_ref", "saved_at",
+        ),
+    },
+    "links": {
+        "label": "Saved links",
+        "description": "Useful pages collected in one place.",
+        "columns": ("id", "url", "title", "tags", "saved_at"),
+    },
+    "todos": {
+        "label": "Todos",
+        "description": "Small next steps that keep things moving.",
+        "columns": (
+            "id", "description", "due_date", "completed",
+            "application_id", "reading_item_id", "created_at",
+        ),
+    },
+}
+
 
 class ChatRequest(BaseModel):
     message: str
@@ -107,6 +139,59 @@ def health():
 def history(limit: int = 50):
     """Recent chat history, for the UI to render when it first loads."""
     return db.get_recent_messages(limit=limit)
+
+
+@app.get("/tables")
+def list_tables():
+    """Return user-facing table names and record counts."""
+    conn = db.get_connection()
+    try:
+        return [
+            {
+                "name": name,
+                "label": table["label"],
+                "description": table["description"],
+                "count": conn.execute(
+                    f"SELECT COUNT(*) FROM {name}"
+                ).fetchone()[0],
+            }
+            for name, table in TABLES.items()
+        ]
+    finally:
+        conn.close()
+
+
+@app.get("/tables/{table_name}")
+def get_table(
+    table_name: str,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    """Return recent rows from one of the user-facing data tables."""
+    table = TABLES.get(table_name)
+    if table is None:
+        raise HTTPException(status_code=404, detail="Table not found")
+
+    columns = table["columns"]
+    column_sql = ", ".join(columns)
+    conn = db.get_connection()
+    try:
+        total = conn.execute(f"SELECT COUNT(*) FROM {table_name}").fetchone()[0]
+        rows = conn.execute(
+            f"SELECT {column_sql} FROM {table_name} ORDER BY id DESC LIMIT ? OFFSET ?",
+            (limit, offset),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    return {
+        "name": table_name,
+        "label": table["label"],
+        "description": table["description"],
+        "columns": columns,
+        "total": total,
+        "rows": [dict(row) for row in rows],
+    }
 
 
 @app.post("/chat")

@@ -1,22 +1,39 @@
-import { Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Sparkles } from "lucide-react";
 
-export default function Header() {
+export default function Header({ activeTable, onBack, onExplore, table }) {
   return (
-    <header className="flex items-center justify-between border-b border-ink-700 px-6 py-4">
-      <div className="flex items-baseline gap-2">
-        <h1 className="font-display text-2xl font-medium tracking-tight text-parchment-100">
-          Sourcerer
-        </h1>
-        <span className="font-mono text-xs text-parchment-500">
-          job apps · reading · links · todos
-        </span>
+    <header className="workspace-header flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          {activeTable && (
+            <button type="button" className="back-button" onClick={onBack} aria-label="Back to chat">
+              <ArrowLeft size={15} />
+            </button>
+          )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-sm font-semibold text-slate-100 sm:text-base">
+                {table?.label ?? "Your personal workspace"}
+              </h1>
+              <span className="connection-pill">
+                <Sparkles size={11} />
+                <span>Ready</span>
+              </span>
+            </div>
+            <p className="mt-1 truncate text-[11px] text-slate-500 sm:text-xs">
+              {table?.description ?? "A little more clarity for everything you’re working on."}
+            </p>
+          </div>
+        </div>
       </div>
-      <div className="flex items-center gap-1.5 rounded-full border border-ink-600 px-3 py-1">
-        <Sparkles size={13} className="text-gold-500" />
-        <span className="font-mono text-[11px] text-parchment-500">
-          agent online
-        </span>
-      </div>
+      {!activeTable && (
+        <button type="button" onClick={onExplore} className="new-chat-button">
+          <Sparkles size={14} />
+          <span className="hidden sm:inline">Explore your records</span>
+          <span className="sm:hidden">Records</span>
+          <ArrowUpRight size={13} className="hidden sm:block" />
+        </button>
+      )}
     </header>
   );
 }

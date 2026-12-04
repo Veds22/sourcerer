@@ -1,4 +1,6 @@
-const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+const API_BASE = import.meta.env.DEV
+  ? "/api"
+  : import.meta.env.VITE_API_BASE || "http://localhost:8000";
 
 /**
  * POST a message to /chat and stream the SSE response.
@@ -32,6 +34,8 @@ export async function streamChat(message, { onToken, onToolCall, onDone, onError
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let streamError = null;
+  let isComplete = false;
 
   const processBlock = (block) => {
     const dataLine = block.split(/\r?\n/).find((line) => line.startsWith("data:"));
@@ -55,42 +59,69 @@ export async function streamChat(message, { onToken, onToolCall, onDone, onError
         onToolCall?.(evt.name);
         break;
       case "done":
+        isComplete = true;
         onDone?.();
         break;
       case "error":
-        onError?.(new Error(evt.message));
+        streamError = new Error(evt.message);
         break;
       default:
         break;
     }
   };
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
 
-    buffer += decoder.decode(value, { stream: true });
+      buffer += decoder.decode(value, { stream: true });
 
-    // sse-starlette (and the SSE spec in general) may use \r\n or \n as the
-    // line separator, so split on either — a plain "\n\n" check misses
-    // "\r\n\r\n" entirely since it has no adjacent \n\n substring.
-    const blocks = buffer.split(/\r?\n\r?\n/);
-    buffer = blocks.pop() ?? ""; // last chunk may be incomplete, keep for next read
+      // sse-starlette may use either LF or CRLF line endings.
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? "";
 
-    for (const block of blocks) {
-      processBlock(block);
+      for (const block of blocks) {
+        processBlock(block);
+      }
     }
-  }
 
-  // Process whatever's left in the buffer once the stream closes — the
-  // final event may not be followed by a trailing blank line before EOF.
-  if (buffer.trim()) {
-    processBlock(buffer);
+    buffer += decoder.decode();
+    if (buffer.trim()) processBlock(buffer);
+
+    if (streamError) {
+      onError?.(streamError);
+    } else if (!isComplete) {
+      onError?.(new Error("The response stream ended before it was complete."));
+    }
+  } catch (err) {
+    onError?.(err);
+  } finally {
+    reader.releaseLock();
   }
 }
 
 export async function fetchHistory(limit = 50) {
   const res = await fetch(`${API_BASE}/history?limit=${limit}`);
   if (!res.ok) throw new Error(`Failed to load history: ${res.status}`);
+  return res.json();
+}
+
+export async function fetchTables() {
+  const res = await fetch(`${API_BASE}/tables`);
+  if (!res.ok) throw new Error(`Failed to load tables: ${res.status}`);
+  return res.json();
+}
+
+export async function fetchTable(name, { signal, limit = 50, offset = 0 } = {}) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const res = await fetch(
+    `${API_BASE}/tables/${encodeURIComponent(name)}?${params}`,
+    { signal },
+  );
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.detail || `Failed to load table: ${res.status}`);
+  }
   return res.json();
 }

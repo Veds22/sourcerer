@@ -1,4 +1,4 @@
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 export default function ChatInput({ onSend, disabled }) {
@@ -19,26 +19,39 @@ export default function ChatInput({ onSend, disabled }) {
   };
 
   return (
-    <div className="border-t border-ink-700 p-4">
-      <div className="flex items-end gap-2 rounded-2xl border border-ink-600 bg-ink-800 px-3 py-2 focus-within:border-gold-500/60">
+    <div className="composer-wrap">
+      <div className="composer">
         <textarea
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
-          placeholder="Ask about your applications, reading list, links, or todos…"
-          className="max-h-32 flex-1 resize-none bg-transparent font-mono text-[13.5px] text-parchment-100 placeholder:text-parchment-500 focus:outline-none"
+          placeholder="Ask anything, or tell me what to keep track of…"
+          className="composer-input"
           disabled={disabled}
+          aria-label="Message Sourcerer"
         />
-        <button
-          onClick={submit}
-          disabled={disabled || !value.trim()}
-          aria-label="Send message"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-500 text-ink-950 transition-opacity disabled:opacity-30"
-        >
-          <ArrowUp size={16} />
-        </button>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[10px] text-slate-600">
+            <Sparkles size={12} className="text-lime-300/70" />
+            <span>Thoughtful help, right where you need it</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="hidden text-[10px] text-slate-600 sm:inline">↵ send · ⇧↵ new line</span>
+            <button
+              onClick={submit}
+              disabled={disabled || !value.trim()}
+              aria-label="Send message"
+              className="send-button"
+            >
+              {disabled ? <span className="send-spinner" /> : <ArrowUp size={16} />}
+            </button>
+          </div>
+        </div>
       </div>
+      <p className="mt-2 text-center text-[10px] text-slate-600">
+        Sourcerer can make mistakes. Give important details a quick check.
+      </p>
     </div>
   );
 }
