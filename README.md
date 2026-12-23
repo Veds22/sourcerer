@@ -16,6 +16,13 @@ Sourcerer exposes 22 tools across four domains — job applications, reading ite
 
 Ask it things like "add a todo to follow up with the recruiter at Acme by Friday" or "show me all my interview-stage applications" and it calls the right tool, writes to the database, and replies conversationally.
 
+The database uses local SQLite by default. Set `DB_URL` to a PostgreSQL connection
+string (for example, the connection string provided by Supabase) to use managed
+PostgreSQL instead. The application creates its tables on startup. Add `DB_URL`
+to the backend service's environment variables; keep the connection string secret.
+Existing local SQLite records are not copied automatically and must be migrated
+separately if they need to be retained.
+
 ---
 
 ## Architecture
@@ -82,7 +89,7 @@ The MCP tool implementations (`src/tools/`) are written once and never duplicate
 | MCP transports | stdio (Claude Desktop), Streamable HTTP (web app) |
 | LLM | Groq (`llama-3.3-70b-versatile`) |
 | Observability | LangSmith |
-| Database | SQLite (migrating to Postgres — Supabase/Render free tier) |
+| Database | SQLite locally; PostgreSQL via `DB_URL` (Supabase supported) |
 | Package management | `uv` |
 
 ---
@@ -122,7 +129,8 @@ uv sync
 
 # configure environment
 cp .env.example .env
-# fill in GROQ_API_KEY, MCP_SERVER_URL, LANGSMITH_API_KEY, etc.
+# fill in DB_URL (optional), GROQ_API_KEY, MCP_SERVER_URL, LANGSMITH_API_KEY, etc.
+# Leave DB_URL empty to use local SQLite.
 
 # initialise the database
 uv run python -m src.db
@@ -147,7 +155,7 @@ For Claude Desktop, point its MCP config at `src/mcp.py` via stdio — see `clau
 
 ## Known limitations
 
-- **Ephemeral storage on Render's free tier** — the SQLite file does not persist across deploys/restarts. Migration to a managed Postgres free tier (Supabase or Render Postgres) is in progress to fix this.
+- **Database configuration** — Render deployments must set `DB_URL` to a persistent managed PostgreSQL database (such as Supabase); without it, the service uses local SQLite, which may be ephemeral.
 - **Streaming output formatting** — SSE output isn't fully markdown-formatted on the frontend yet.
 - **Single chat session** — no support for multiple concurrent/saved chat sessions yet.
 - **Tool error surfacing** — some malformed tool-result messages can surface raw API errors to the user instead of a friendly fallback (being addressed).
@@ -156,7 +164,7 @@ For Claude Desktop, point its MCP config at `src/mcp.py` via stdio — see `clau
 
 ## Roadmap
 
-- [ ] Move database to managed Postgres (Supabase/Render free tier) for persistence
+- [x] Support managed PostgreSQL through `DB_URL` for persistent storage
 - [ ] Deployed, persistent live link
 - [ ] Multiple chat sessions
 - [ ] Improved streaming markdown rendering

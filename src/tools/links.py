@@ -42,11 +42,12 @@ def _sync_add_link(
         """
         INSERT INTO links (url, title, tags)
         VALUES (?, ?, ?)
+        RETURNING id
         """,
         (url, title, _join_tags(tags)),
     )
+    link_id = cursor.fetchone()["id"]
     conn.commit()
-    link_id = cursor.lastrowid
 
     row = conn.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
     conn.close()
@@ -113,8 +114,8 @@ def _sync_search_links(query: str) -> list[dict]:
     rows = conn.execute(
         """
         SELECT * FROM links
-        WHERE url LIKE ? COLLATE NOCASE
-           OR title LIKE ? COLLATE NOCASE
+        WHERE LOWER(url) LIKE LOWER(?)
+           OR LOWER(title) LIKE LOWER(?)
         ORDER BY saved_at DESC
         """,
         (like_query, like_query),

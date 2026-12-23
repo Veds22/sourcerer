@@ -152,8 +152,8 @@ def list_tables():
                 "label": table["label"],
                 "description": table["description"],
                 "count": conn.execute(
-                    f"SELECT COUNT(*) FROM {name}"
-                ).fetchone()[0],
+                    f"SELECT COUNT(*) AS count FROM {name}"
+                ).fetchone()["count"],
             }
             for name, table in TABLES.items()
         ]
@@ -176,7 +176,9 @@ def get_table(
     column_sql = ", ".join(columns)
     conn = db.get_connection()
     try:
-        total = conn.execute(f"SELECT COUNT(*) FROM {table_name}").fetchone()[0]
+        total = conn.execute(
+            f"SELECT COUNT(*) AS count FROM {table_name}"
+        ).fetchone()["count"]
         rows = conn.execute(
             f"SELECT {column_sql} FROM {table_name} ORDER BY id DESC LIMIT ? OFFSET ?",
             (limit, offset),

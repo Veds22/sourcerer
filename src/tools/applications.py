@@ -58,11 +58,12 @@ def _sync_add_application(
         """
         INSERT INTO applications (company, role, referral, status, applied_date, last_update_date, deadline, notes)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        RETURNING id
         """,
         (company, role, referral, status, applied, applied, deadline, notes),
     )
  
-    application_id = cursor.lastrowid
+    application_id = cursor.fetchone()["id"]
     conn.execute(
         """
         INSERT INTO application_status_history (application_id, status)
@@ -173,8 +174,8 @@ def _sync_search_applications(query: str) -> list[dict]:
     rows = conn.execute(
         """
         SELECT * FROM applications
-        WHERE company LIKE ? COLLATE NOCASE
-           OR role LIKE ? COLLATE NOCASE
+        WHERE LOWER(company) LIKE LOWER(?)
+           OR LOWER(role) LIKE LOWER(?)
         ORDER BY last_update_date DESC
         """,
         (like_query, like_query),

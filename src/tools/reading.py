@@ -47,11 +47,12 @@ def _sync_add_reading_item(
         """
         INSERT INTO reading_items (type, title, url, summary, tags, raw_content_ref)
         VALUES (?, ?, ?, ?, ?, ?)
+        RETURNING id
         """,
         (type, title, url, summary, _join_tags(tags), raw_content_ref),
     )
+    item_id = cursor.fetchone()["id"]
     conn.commit()
-    item_id = cursor.lastrowid
 
     row = conn.execute(
         "SELECT * FROM reading_items WHERE id = ?", (item_id,)
@@ -130,8 +131,8 @@ def _sync_search_reading_items(query: str) -> list[dict]:
     rows = conn.execute(
         """
         SELECT * FROM reading_items
-        WHERE title LIKE ? COLLATE NOCASE
-           OR summary LIKE ? COLLATE NOCASE
+        WHERE LOWER(title) LIKE LOWER(?)
+           OR LOWER(summary) LIKE LOWER(?)
         ORDER BY saved_at DESC
         """,
         (like_query, like_query),
