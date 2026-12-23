@@ -61,11 +61,12 @@ def _sync_add_todo(
         """
         INSERT INTO todos (description, due_date, application_id, reading_item_id)
         VALUES (?, ?, ?, ?)
+        RETURNING id
         """,
         (description, due_date, application_id, reading_item_id),
     )
+    todo_id = cursor.fetchone()["id"]
     conn.commit()
-    todo_id = cursor.lastrowid
  
     row = conn.execute("SELECT * FROM todos WHERE id = ?", (todo_id,)).fetchone()
     conn.close()
@@ -139,7 +140,7 @@ def _sync_search_todos(query: str) -> list[dict]:
     rows = conn.execute(
         """
         SELECT * FROM todos
-        WHERE description LIKE ? COLLATE NOCASE
+        WHERE LOWER(description) LIKE LOWER(?)
         ORDER BY (due_date IS NULL), due_date ASC
         """,
         (like_query,),

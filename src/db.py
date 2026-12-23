@@ -1,9 +1,15 @@
-"""SQLite schema and connection management for the sourcerer DB."""
+"""SQLite/PostgreSQL schema and connection management for the sourcerer DB."""
 
+import os
 import sqlite3
-from datetime import datetime
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Sequence
+
+import psycopg
+from dotenv import load_dotenv
+from psycopg.rows import dict_row
+
+load_dotenv()
 
 DB_PATH = Path(__file__).parent.parent / "data" / "sourcerer.db"
 
@@ -67,20 +73,69 @@ CREATE TABLE IF NOT EXISTS messages (
 """
 
 
-def get_connection() -> sqlite3.Connection:
-    """Open a SQLite connection with WAL mode and foreign keys enabled."""
+class DatabaseConnection:
+    """Keep the query interface shared by the SQLite and PostgreSQL backends."""
+
+    def __init__(
+        self,
+        connection: sqlite3.Connection | psycopg.Connection,
+        is_postgres: bool,
+    ) -> None:
+        self._connection = connection
+        self._is_postgres = is_postgres
+
+    def execute(self, query: str, parameters: Sequence | None = None):
+        if self._is_postgres:
+            query = query.replace("?", "%s")
+        return self._connection.execute(query, parameters or ())
+
+    def executescript(self, script: str) -> None:
+        if self._is_postgres:
+            for statement in script.split(";"):
+                if statement.strip():
+                    self._connection.execute(statement)
+        else:
+            self._connection.executescript(script)
+
+    def commit(self) -> None:
+        self._connection.commit()
+
+    def close(self) -> None:
+        self._connection.close()
+
+
+def get_connection() -> DatabaseConnection:
+    """Open the configured database, defaulting to local SQLite."""
+    db_url = os.environ.get("DB_URL")
+    if db_url:
+        if db_url.startswith("postgres://"):
+            db_url = "postgresql://" + db_url[len("postgres://") :]
+        connection = psycopg.connect(
+            db_url,
+            row_factory=dict_row,
+            prepare_threshold=None,
+        )
+        return DatabaseConnection(connection, is_postgres=True)
+
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA foreign_keys=ON;")
-    return conn
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA journal_mode=WAL;")
+    connection.execute("PRAGMA foreign_keys=ON;")
+    return DatabaseConnection(connection, is_postgres=False)
+
+
+def _schema_for_postgres() -> str:
+    return SCHEMA.replace(
+        "INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY"
+    ).replace("datetime('now')", "CURRENT_TIMESTAMP::text")
 
 
 def init_db() -> None:
     """Create all tables if they don't already exist."""
     conn = get_connection()
-    conn.executescript(SCHEMA)
+    schema = _schema_for_postgres() if conn._is_postgres else SCHEMA
+    conn.executescript(schema)
     conn.commit()
     conn.close()
 
@@ -89,11 +144,11 @@ def log_message(direction: str, content: str, tool_calls: str | None = None) -> 
     """Insert one message row (inbound/outbound/summary) and return its id."""
     conn = get_connection()
     cursor = conn.execute(
-        "INSERT INTO messages (direction, content, tool_calls) VALUES (?, ?, ?)",
+        "INSERT INTO messages (direction, content, tool_calls) VALUES (?, ?, ?) RETURNING id",
         (direction, content, tool_calls),
     )
+    message_id = cursor.fetchone()["id"]
     conn.commit()
-    message_id = cursor.lastrowid
     conn.close()
     return message_id
 
